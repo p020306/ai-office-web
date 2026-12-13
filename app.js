@@ -291,7 +291,7 @@
 
     var head = el('div', 'order-head');
     var chip = el('span', 'chip chip--' + roleOf(item.source),
-      item.source === 'pickle' ? '피클' : '메타 뮤즈');
+      nameOf(item.source));
     head.appendChild(chip);
     head.appendChild(el('span', 'order-time', formatTime(item.created_at)));
     card.appendChild(head);
@@ -333,6 +333,22 @@
       return;
     }
     els.orderSend.disabled = true;
+    if (els.orderTarget.value === 'gemini') {
+      setText(els.orderStatus, '제미나이가 답변 작성 중…');
+      api('/api/gemini/ask', {
+        method: 'POST',
+        body: JSON.stringify({ prompt: message, include_recent: true })
+      }).then(function (data) {
+        upsertOrderCard(data.item);
+        els.orderMessage.value = '';
+        setText(els.orderStatus, '제미나이 답변이 도착했어요.');
+      }).catch(function (err) {
+        setText(els.orderStatus, err.message);
+      }).then(function () {
+        els.orderSend.disabled = false;
+      });
+      return;
+    }
     setText(els.orderStatus, '보내는 중…');
     api('/api/muse-chat/send', {
       method: 'POST',
