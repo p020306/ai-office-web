@@ -107,12 +107,18 @@
             <div class="segmented" role="group" aria-label="질문 방식">
               <button id="mode-single" class="segment is-active" type="button" aria-pressed="true">💬 1회 질문</button>
               <button id="mode-meeting" class="segment" type="button" aria-pressed="false">🤝 자동 회의</button>
+              <button id="mode-external" class="segment" type="button" aria-pressed="false">🧩 봇 의견</button>
             </div>
             <div id="turn-pills" class="turn-pills" role="group" aria-label="회의 턴 수" hidden>
               <button class="pill" type="button" data-turns="auto" aria-pressed="true">자동</button>
               <button class="pill" type="button" data-turns="4" aria-pressed="false">4턴</button>
               <button class="pill" type="button" data-turns="6" aria-pressed="false">6턴</button>
               <button class="pill" type="button" data-turns="8" aria-pressed="false">8턴</button>
+            </div>
+            <div id="external-pills" class="turn-pills" role="group" aria-label="합류할 봇" hidden>
+              <button class="pill is-active" type="button" data-bot="제미나이" aria-pressed="true">제미나이</button>
+              <button class="pill" type="button" data-bot="지피티 닷봇" aria-pressed="false">지피티 닷봇</button>
+              <button class="pill" type="button" data-bot="그록봇" aria-pressed="false">그록봇</button>
             </div>
           </div>
 

@@ -20,7 +20,8 @@
     session: null,
     activeTab: 'orders',
     chatMode: 'single',
-    meetingTurns: 4,
+    meetingTurns: 'auto',
+    externalBot: '제미나이',
     feed: [],
     clearedAt: null,
     replyTimer: null,
@@ -464,9 +465,17 @@
       } else if (isMeeting) {
         if (!seenMeetings[item.meeting_id]) {
           seenMeetings[item.meeting_id] = true;
-          container.appendChild(bubbleElement(
-            'me', '나', stripMeetingHeader(item.message),
-            '회의 ' + turn + '/' + max, item.created_at));
+          var rawMsg = stripMeetingHeader(item.message);
+          var extMatch = rawMsg.match(/^\[외부 봇 의견 · ([^\]]+)\]\s*([\s\S]*)$/);
+          if (extMatch) {
+            container.appendChild(bubbleElement(
+              'me', extMatch[1], extMatch[2].replace(/\n\n위 외부 봇 의견을 바탕으로[\s\S]*$/, ''),
+              '외부 합류 · 회의 ' + turn + '/' + max, item.created_at));
+          } else {
+            container.appendChild(bubbleElement(
+              'me', '나', rawMsg,
+              '회의 ' + turn + '/' + max, item.created_at));
+          }
           shown += 1;
         }
       } else {
@@ -515,6 +524,9 @@
   }
 
   function hintForMode() {
+    if (state.chatMode === 'external') {
+      return state.externalBot + ' 답변을 붙여넣으면 피클·뮤즈가 바로 이어서 토론해요.';
+    }
     if (state.chatMode === 'meeting') {
       if (state.meetingTurns === 'auto') {
         return '자동 턴 수: 주제 깊이에 따라 4·6·8턴을 자동 선택해요.';
@@ -525,6 +537,9 @@
   }
 
   function placeholderForMode() {
+    if (state.chatMode === 'external') {
+      return state.externalBot + '에서 복사한 답변을 붙여넣으세요';
+    }
     if (state.chatMode === 'meeting') {
       if (state.meetingTurns === 'auto') {
         return '회의 주제를 입력하세요 (4·6·8턴 자동 선택)';
@@ -563,12 +578,17 @@
   }
 
   function syncModeUi() {
+    var single = state.chatMode === 'single';
     var meeting = state.chatMode === 'meeting';
-    els.modeSingle.classList.toggle('is-active', !meeting);
+    var external = state.chatMode === 'external';
+    els.modeSingle.classList.toggle('is-active', single);
     els.modeMeeting.classList.toggle('is-active', meeting);
-    els.modeSingle.setAttribute('aria-pressed', meeting ? 'false' : 'true');
+    if (els.modeExternal) els.modeExternal.classList.toggle('is-active', external);
+    els.modeSingle.setAttribute('aria-pressed', single ? 'true' : 'false');
     els.modeMeeting.setAttribute('aria-pressed', meeting ? 'true' : 'false');
+    if (els.modeExternal) els.modeExternal.setAttribute('aria-pressed', external ? 'true' : 'false');
     els.turnPills.hidden = !meeting;
+    if (els.externalPills) els.externalPills.hidden = !external;
     Array.prototype.forEach.call(els.turnPills.querySelectorAll('.pill'), function (pill) {
       var raw = pill.dataset.turns;
       var active = state.meetingTurns === 'auto'
@@ -577,6 +597,13 @@
       pill.classList.toggle('is-active', active);
       pill.setAttribute('aria-pressed', active ? 'true' : 'false');
     });
+    if (els.externalPills) {
+      Array.prototype.forEach.call(els.externalPills.querySelectorAll('.pill'), function (pill) {
+        var active = pill.dataset.bot === state.externalBot;
+        pill.classList.toggle('is-active', active);
+        pill.setAttribute('aria-pressed', active ? 'true' : 'false');
+      });
+    }
     els.roomMessage.placeholder = placeholderForMode();
     if (!state.feed.some(function (item) { return item.status === 'pending'; })) {
       setText(els.roomStatus, hintForMode());
@@ -584,8 +611,17 @@
   }
 
   function setChatMode(mode) {
-    state.chatMode = mode === 'meeting' ? 'meeting' : 'single';
+    if (mode === 'meeting' || mode === 'external') {
+      state.chatMode = mode;
+    } else {
+      state.chatMode = 'single';
+    }
     sessionStorage.setItem(MODE_KEY, state.chatMode);
+    syncModeUi();
+  }
+
+  function setExternalBot(bot) {
+    state.externalBot = bot || '제미나이';
     syncModeUi();
   }
 
@@ -610,13 +646,22 @@
       setText(els.roomStatus, '보낼 내용을 입력해 주세요.');
       return;
     }
+    var external = state.chatMode === 'external';
     var meeting = state.chatMode === 'meeting';
-    var turns = !meeting ? 1 : (state.meetingTurns === 'auto' ? recommendMeetingTurns(message) : state.meetingTurns);
+    var turns = 1;
+    var payloadMessage = message;
+    if (external) {
+      turns = 4;
+      payloadMessage = '[외부 봇 의견 · ' + state.externalBot + '] ' + message
+        + '\n\n위 외부 봇 의견을 바탕으로 피클·뮤즈가 검토하고 이어서 의견을 정리해 주세요.';
+    } else if (meeting) {
+      turns = state.meetingTurns === 'auto' ? recommendMeetingTurns(message) : state.meetingTurns;
+    }
     els.roomSend.disabled = true;
     setText(els.roomStatus, '보내는 중…');
     api('/api/muse-chat/send', {
       method: 'POST',
-      body: JSON.stringify({ message: message, source: 'web', meeting_turns: turns })
+      body: JSON.stringify({ message: payloadMessage, source: 'web', meeting_turns: turns })
     }).then(function () {
       els.roomMessage.value = '';
       autosize(els.roomMessage);
@@ -669,9 +714,15 @@
     els.logoutButton.addEventListener('click', function () { logout(''); });
     els.modeSingle.addEventListener('click', function () { setChatMode('single'); });
     els.modeMeeting.addEventListener('click', function () { setChatMode('meeting'); });
+    if (els.modeExternal) els.modeExternal.addEventListener('click', function () { setChatMode('external'); });
     Array.prototype.forEach.call(els.turnPills.querySelectorAll('.pill'), function (pill) {
       pill.addEventListener('click', function () { setMeetingTurns(pill.dataset.turns); });
     });
+    if (els.externalPills) {
+      Array.prototype.forEach.call(els.externalPills.querySelectorAll('.pill'), function (pill) {
+        pill.addEventListener('click', function () { setExternalBot(pill.dataset.bot); });
+      });
+    }
     els.roomRefresh.addEventListener('click', function () {
       fetchFeed();
       fetchReplies();
@@ -730,12 +781,15 @@
       roomUndo: $('room-undo'),
       modeSingle: $('mode-single'),
       modeMeeting: $('mode-meeting'),
-      turnPills: $('turn-pills')
+      modeExternal: $('mode-external'),
+      turnPills: $('turn-pills'),
+      externalPills: $('external-pills')
     };
 
     bindEvents();
 
-    state.chatMode = sessionStorage.getItem(MODE_KEY) === 'meeting' ? 'meeting' : 'single';
+    var storedMode = sessionStorage.getItem(MODE_KEY);
+    state.chatMode = (storedMode === 'meeting' || storedMode === 'external') ? storedMode : 'single';
     var rawTurns = sessionStorage.getItem(TURNS_KEY);
     if (!rawTurns || rawTurns === 'auto') {
       state.meetingTurns = 'auto';
