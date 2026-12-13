@@ -5,6 +5,6 @@
  * RELAY_SHARED_KEY 는 브라우저에 두지 않습니다.
  */
 window.AI_OFFICE_CONFIG = {
-  GOOGLE_CLIENT_ID: "PUT_YOUR_GOOGLE_CLIENT_ID.apps.googleusercontent.com",
-  RELAY_URL: "https://PUT-YOUR-RELAY-URL.onrender.com"
+  GOOGLE_CLIENT_ID: "480111936745-937aratucvsgkpkkjo6n66ciqr8s6o1t.apps.googleusercontent.com",
+  RELAY_URL: "https://ai-office-relay-loh1.onrender.com"
 };
