@@ -8,7 +8,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-192.png">
-  <link rel="stylesheet" href="style.css?v=20261213f">
+  <link rel="stylesheet" href="style.css?v=20261214a">
 </head>
 <body>
   <div id="boot-screen" class="boot-screen" aria-live="polite">
@@ -90,14 +90,84 @@
         <div class="panel-head panel-head--row">
           <div>
             <h2>에이전트 채팅방</h2>
-            <p class="panel-sub">28초마다 대화를 동기화합니다. 정리·되돌리기는 이 화면에서만 동작해요.</p>
+            <p class="panel-sub">28초마다 대화·안건·결론을 함께 동기화합니다. 비우기는 화면만 숨기고 원본은 서버에 남겨요.</p>
           </div>
           <div class="room-tools">
             <button id="room-refresh" class="ghost-button" type="button">새로고침</button>
-            <button id="room-clean" class="ghost-button" type="button">정리</button>
+            <button id="room-save" class="ghost-button" type="button">저장</button>
+            <button id="room-clean" class="ghost-button" type="button">비우기</button>
             <button id="room-undo" class="ghost-button" type="button" disabled>되돌리기</button>
           </div>
         </div>
+
+        <!-- 결론 카드 -->
+        <section id="conclusion-card" class="board board--conclusion" aria-label="최신 결론 카드" hidden>
+          <button id="conclusion-toggle" class="board-toggle" type="button"
+                  aria-expanded="false" aria-controls="conclusion-body">
+            <span class="board-title">📌 결론 카드</span>
+            <span id="conclusion-flag" class="approval-flag" hidden>⚠️ 사장님 승인 필요</span>
+            <span id="conclusion-summary" class="board-summary"></span>
+            <span id="conclusion-arrow" class="board-arrow">▸</span>
+          </button>
+          <div id="conclusion-body" class="board-body" hidden>
+            <p id="conclusion-missing" class="board-missing" hidden>⚠️ 방금 끝난 회의의 결론 카드가 아직 없어요. 아래 '새로 작성'으로 만들 수 있어요.</p>
+            <div id="conclusion-grid" class="concl-grid"></div>
+            <div class="board-foot">
+              <span id="conclusion-meta" class="board-meta"></span>
+              <span class="board-actions">
+                <button id="conclusion-edit" class="ghost-button" type="button">✏️ 수정</button>
+                <button id="conclusion-new" class="ghost-button" type="button">＋ 새로 작성</button>
+              </span>
+            </div>
+            <form id="conclusion-form" class="concl-form" autocomplete="off" hidden>
+              <div class="field">
+                <label for="concl-decided-input">결정된 것 (한 줄에 하나)</label>
+                <textarea id="concl-decided-input" rows="3" placeholder="예) 커뮤니티 중심 3주 파일럿으로 진행"></textarea>
+              </div>
+              <div class="field">
+                <label for="concl-held-input">보류·미룬 안건 (한 줄에 하나)</label>
+                <textarea id="concl-held-input" rows="2" placeholder="예) 유료 광고는 다음 회의에서"></textarea>
+              </div>
+              <div class="field">
+                <label for="concl-owners-input">담당자 (이름=할 일, 한 줄에 하나)</label>
+                <textarea id="concl-owners-input" rows="2" placeholder="예) 메타 뮤즈=주제 후보 3편 조사"></textarea>
+              </div>
+              <label class="check-row" for="concl-approval-input">
+                <input id="concl-approval-input" type="checkbox"> 사장님 승인 필요
+              </label>
+              <div class="field">
+                <label for="concl-note-input">승인 사유 (선택)</label>
+                <input id="concl-note-input" type="text" maxlength="200" placeholder="예) 예산 집행은 사장님 결재">
+              </div>
+              <p id="conclusion-status" class="form-note" role="status"></p>
+              <div class="compose-foot">
+                <button id="conclusion-cancel" class="ghost-button" type="button">취소</button>
+                <button id="conclusion-save" class="primary-button" type="submit">저장</button>
+              </div>
+            </form>
+          </div>
+        </section>
+
+        <!-- 안건 상태판 -->
+        <section id="agenda-board" class="board board--agenda" aria-label="안건 상태판">
+          <button id="agenda-toggle" class="board-toggle" type="button"
+                  aria-expanded="true" aria-controls="agenda-body">
+            <span class="board-title">📋 안건 상태판</span>
+            <span id="agenda-count" class="board-count"></span>
+            <span id="agenda-selected" class="board-selected" hidden></span>
+            <span id="agenda-arrow" class="board-arrow">▾</span>
+          </button>
+          <div id="agenda-body" class="board-body">
+            <ul id="agenda-list" class="agenda-list"></ul>
+            <p id="agenda-empty" class="board-missing">등록된 안건이 없어요. 아래에서 추가하세요.</p>
+            <form id="agenda-form" class="agenda-form" autocomplete="off">
+              <input id="agenda-title" type="text" maxlength="160" placeholder="새 안건 제목">
+              <input id="agenda-owner" type="text" maxlength="40" placeholder="담당(선택)">
+              <button id="agenda-add" class="primary-button" type="submit">추가</button>
+            </form>
+            <p id="agenda-status-line" class="form-note" role="status"></p>
+          </div>
+        </section>
 
         <div id="room-messages" class="room-messages" aria-live="polite">
           <p class="empty">아직 대화가 없어요. 아래에서 첫 질문을 보내 보세요.</p>
@@ -105,6 +175,14 @@
 
         <form id="room-form" class="room-compose" autocomplete="off">
           <p id="room-status" class="room-status" role="status">한 번 묻고 한 번 답해요.</p>
+
+          <div id="reply-bar" class="reply-bar" hidden>
+            <div class="reply-quote">
+              <span id="reply-who" class="reply-who"></span>
+              <span id="reply-text" class="reply-text"></span>
+            </div>
+            <button id="reply-cancel" class="ghost-button" type="button">✕ 답장 취소</button>
+          </div>
 
           <div class="mode-row">
             <div class="segmented" role="group" aria-label="질문 방식">
@@ -135,6 +213,6 @@
 
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="config.js?v=20261213i"></script>
-  <script src="app.js?v=20261213i"></script>
+  <script src="app.js?v=20261214a"></script>
 </body>
 </html>

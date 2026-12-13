@@ -50,9 +50,11 @@ check("회의 알약 4·6·8턴 3개", len(re.findall(r'data-turns="\d+"', HTML)
 check("기본 4턴 선택 표시", 'data-turns="4" aria-pressed="true"' in HTML)
 check("index.html 에 비밀값 없음", "RELAY_SHARED_KEY" not in HTML and "shared" not in HTML.lower())
 
-# config.js 는 플레이스홀더만
-check("config.js 는 플레이스홀더만", "PUT_YOUR" in CONFIG and not re.search(r"RELAY_SHARED_KEY\s*:", CONFIG))
-for bad in ["AIza", "sk-", "ghp_"]:
+# config.js 는 공개 값만 (클라이언트 ID·릴레이 주소는 공개, 비밀값은 금지)
+check("config.js 에 RELAY_URL·GOOGLE_CLIENT_ID 있음",
+      "RELAY_URL" in CONFIG and "GOOGLE_CLIENT_ID" in CONFIG)
+check("config.js 에 RELAY_SHARED_KEY 값 없음", not re.search(r"RELAY_SHARED_KEY\s*:", CONFIG))
+for bad in ["AIza", "sk-", "ghp_", "github_pat_"]:
     check(f"config.js 에 {bad} 형태 키 없음", bad not in CONFIG)
 
 # ---------------------------------------------------------------------------
@@ -279,13 +281,84 @@ function jsonResponse(status, data) {
   };
 }
 
+var agendaRows = [
+  { id: 'g1', title: '12월 카페 연재 주제', owner: '뮤즈', status: 'waiting',
+    created_at: '2026-12-13T00:30:00.000000Z', updated_at: '2026-12-13T00:30:00.000000Z' },
+  { id: 'g2', title: '커버드콜 2판 목차 확정', owner: '', status: 'done',
+    created_at: '2026-12-13T00:20:00.000000Z', updated_at: '2026-12-13T00:20:00.000000Z' }
+];
+
+var conclusionCard = {
+  id: 'c1', meeting_id: 'm1', topic: '신규 채널 전략 회의',
+  decided: ['커뮤니티 중심 3주 파일럿 진행'],
+  held: ['유료 광고는 다음 회의에서'],
+  owners: { '메타 뮤즈': '주제 후보 3편 조사' },
+  approval_needed: true, approval_note: '예산 집행은 사장님 결재',
+  summary: '커뮤니티 3주 파일럿', source: 'gemini', edited: false,
+  created_at: '2026-12-13T01:05:00.000000Z', updated_at: '2026-12-13T01:05:00.000000Z'
+};
+
+var clearedAt = null;
+
 function fetch(url, opts) {
   opts = opts || {};
   var path = String(url).replace('http://127.0.0.1:8766', '');
   __fetchCalls.push({ path: path, method: opts.method || 'GET',
     body: opts.body ? JSON.parse(opts.body) : null });
   if (path === '/api/agent-chat/feed') {
-    return OK(jsonResponse(200, { items: feedItems, count: feedItems.length }));
+    return OK(jsonResponse(200, { items: feedItems, count: feedItems.length,
+      cleared_at: clearedAt }));
+  }
+  if (path === '/api/agenda') {
+    return OK(jsonResponse(200, { agendas: agendaRows, count: agendaRows.length }));
+  }
+  if (path === '/api/conclusions') {
+    if ((opts.method || 'GET') === 'POST') {
+      var req = JSON.parse(opts.body || '{}');
+      conclusionCard = {
+        id: conclusionCard.id, meeting_id: conclusionCard.meeting_id,
+        topic: conclusionCard.topic,
+        decided: req.decided || [], held: req.held || [], owners: req.owners || {},
+        approval_needed: !!req.approval_needed, approval_note: req.approval_note || '',
+        summary: (req.decided && req.decided[0]) || conclusionCard.summary,
+        source: 'manual', edited: true,
+        created_at: conclusionCard.created_at,
+        updated_at: '2026-12-13T02:00:00.000000Z'
+      };
+      return OK(jsonResponse(200, { ok: true, item: conclusionCard,
+        items: [conclusionCard], latest: conclusionCard,
+        ended_meetings: [], count: 1 }));
+    }
+    var ended = [{ meeting_id: 'm1', topic: '신규 채널 전략 회의', max_turns: 4,
+      ended_at: '2026-12-13T01:02:30.000000Z', conclusion_id: 'c1',
+      conclusion_missing: false }];
+    return OK(jsonResponse(200, { ok: true, item: null, items: [conclusionCard],
+      latest: conclusionCard, ended_meetings: ended, count: 1 }));
+  }
+  if (path === '/api/chat/clear') {
+    var clearBody = JSON.parse(opts.body || '{}');
+    clearedAt = clearBody.undo ? null : new Date().toISOString();
+    return OK(jsonResponse(200, { ok: true, cleared_at: clearedAt,
+      hidden_items: clearedAt ? feedItems.length : 0,
+      kept_items: feedItems.length, can_undo: !!clearedAt }));
+  }
+  if (path === '/api/agenda/update') {
+    var patch = JSON.parse(opts.body || '{}');
+    for (var i = 0; i < agendaRows.length; i++) {
+      if (agendaRows[i].id === patch.id) {
+        if (patch.title !== undefined) agendaRows[i].title = patch.title;
+        if (patch.owner !== undefined) agendaRows[i].owner = patch.owner;
+        if (patch.status !== undefined) agendaRows[i].status = patch.status;
+      }
+    }
+    return OK(jsonResponse(200, { ok: true, agenda: null, agendas: agendaRows,
+      count: agendaRows.length }));
+  }
+  if (path === '/api/agenda/delete') {
+    var removeId = JSON.parse(opts.body || '{}').id;
+    agendaRows = agendaRows.filter(function (row) { return row.id !== removeId; });
+    return OK(jsonResponse(200, { ok: true, agenda: null, agendas: agendaRows,
+      count: agendaRows.length }));
   }
   if (path === '/api/muse-chat/replies') {
     return OK(jsonResponse(200, { items: [], count: 0 }));
@@ -305,6 +378,7 @@ function fetch(url, opts) {
         body.meeting_turns + '] ' : '') + body.message,
         source: meeting ? 'agent-room' : body.source, status: 'pending', reply: null,
         created_at: '2026-12-13T01:10:00.000000Z', replied_at: null, acked: false,
+        reply_to: body.reply_to || null, reply_quote: null,
         meeting_id: meeting ? 'm2' : null, topic: meeting ? body.message : null,
         turn_index: meeting ? 1 : 0, max_turns: meeting ? body.meeting_turns : 1,
         turns_left: body.meeting_turns } }));
@@ -362,6 +436,58 @@ INSPECT = r"""
       }
       return null;
     })()
+  });
+})();
+"""
+
+
+INSPECT_BOARDS = r"""
+(function () {
+  var room = registry['room-messages'];
+  function byClass(node, cls) {
+    return node.descendants().filter(function (n) { return n.classList.contains(cls); });
+  }
+  var grid = registry['conclusion-grid'];
+  var lastUpdate = null, lastSend = null, lastClear = null, lastConclusion = null;
+  for (var i = 0; i < __fetchCalls.length; i++) {
+    var call = __fetchCalls[i];
+    if (call.path === '/api/agenda/update') lastUpdate = call.body;
+    if (call.path === '/api/muse-chat/send') lastSend = call.body;
+    if (call.path === '/api/chat/clear') lastClear = call.body;
+    if (call.path === '/api/conclusions' && call.method === 'POST') lastConclusion = call.body;
+  }
+  return JSON.stringify({
+    conclHidden: registry['conclusion-card'].hidden,
+    conclFlagHidden: registry['conclusion-flag'].hidden,
+    conclSummary: registry['conclusion-summary'].textContent,
+    conclBodyHidden: registry['conclusion-body'].hidden,
+    conclMeta: registry['conclusion-meta'].textContent,
+    missingHidden: registry['conclusion-missing'].hidden,
+    cells: grid.children.map(function (cell) {
+      return {
+        title: cell.children.length ? cell.children[0].textContent : '',
+        items: cell.children.length > 1
+          ? cell.children[1].children.map(function (li) { return li.textContent; })
+          : []
+      };
+    }),
+    feedConclCount: byClass(room, 'feed-conclusion').length,
+    feedConclText: byClass(room, 'feed-conclusion').map(function (n) { return n.textContent; }).join(' | '),
+    agendaCount: registry['agenda-count'].textContent,
+    agendaItems: registry['agenda-list'].children.map(function (li) {
+      return { cls: li.className, text: li.textContent };
+    }),
+    agendaEmptyHidden: registry['agenda-empty'].hidden,
+    agendaSelected: registry['agenda-selected'].textContent,
+    agendaSelectedHidden: registry['agenda-selected'].hidden,
+    replyBarHidden: registry['reply-bar'].hidden,
+    replyWho: registry['reply-who'].textContent,
+    replyText: registry['reply-text'].textContent,
+    lastUpdate: lastUpdate,
+    lastSend: lastSend,
+    lastClear: lastClear,
+    lastConclusion: lastConclusion,
+    quotes: byClass(room, 'bubble-quote').map(function (n) { return n.textContent; })
   });
 })();
 """
@@ -455,16 +581,20 @@ sent = snap["lastSend"]
 check("회의 전송 body source=web", sent and sent["source"] == "web", str(sent))
 check("회의 전송 body meeting_turns=6", sent and sent["meeting_turns"] == 6, str(sent))
 
-# 정리 / 되돌리기
+# 화면 비우기는 서버에 표시 기준만 남기고 원본은 그대로 둔다
 before = len(snap["room"])
 ctx.eval("registry['room-clean'].handlers.click();")
 snap = parse(ctx.eval(INSPECT))
-check("정리 시 화면 비움", len(snap["room"]) == 1 and "empty" in snap["room"][0]["cls"],
+check("비우기 후에는 안내 한 줄만 남음",
+      len(snap["room"]) == 1 and snap["room"][0]["cls"] == "clear-note",
       str(snap["room"])[:200])
-check("정리 후 되돌리기 활성", ctx.eval("registry['room-undo'].disabled") is False)
+clear_calls = [c for c in snap["fetchPaths"] if c == "POST /api/chat/clear"]
+check("비우기는 서버 /api/chat/clear 로 기록", bool(clear_calls), str(clear_calls))
+check("비우기 후 되돌리기 활성", ctx.eval("registry['room-undo'].disabled") is False)
 ctx.eval("registry['room-undo'].handlers.click();")
 snap = parse(ctx.eval(INSPECT))
-check("되돌리기로 복원", len(snap["room"]) == before, f"{len(snap['room'])} vs {before}")
+check("되돌리기로 원본 대화 복원", len(snap["room"]) == before,
+      f"{len(snap['room'])} vs {before}")
 
 # 탭 1 지시 보내기
 ctx.eval("registry['order-target'].value = 'pickle';")
@@ -486,7 +616,126 @@ check("1회 지시 대상 pickle", sent and sent["source"] == "pickle", str(sent
 check("답변 대기 문구", "답변을 기다리는 중" in orders[0]["text"])
 
 # ---------------------------------------------------------------------------
-# 4) 390px 반응형 규칙 존재
+# 4) 결론 카드 · 안건 상태판 · 인용 답장
+# ---------------------------------------------------------------------------
+
+ctx.eval("registry['tab-room-button'].handlers.click();")
+snap = parse(ctx.eval(INSPECT_BOARDS))
+
+check("결론 카드 보임", snap["conclHidden"] is False, str(snap)[:300])
+check("사장님 승인 필요 깃발", snap["conclFlagHidden"] is False)
+check("결론 카드 기본 접힘에 요약 한 줄", "3주 파일럿" in snap["conclSummary"], snap["conclSummary"])
+check("결론 카드 본문 기본 접힘", snap["conclBodyHidden"] is True)
+
+ctx.eval("registry['conclusion-toggle'].handlers.click();")
+snap = parse(ctx.eval(INSPECT_BOARDS))
+check("결론 카드 펼치기", snap["conclBodyHidden"] is False)
+cell_titles = [c["title"] for c in snap["cells"]]
+check("결론 네 칸(결정·보류·담당·승인)", len(snap["cells"]) == 4
+      and any("결정" in t for t in cell_titles)
+      and any("보류" in t for t in cell_titles)
+      and any("담당" in t for t in cell_titles)
+      and any("승인" in t for t in cell_titles), str(cell_titles))
+decided_items = snap["cells"][0]["items"]
+check("결정 항목 표시", decided_items == ["커뮤니티 중심 3주 파일럿 진행"], str(decided_items))
+check("담당 항목 표시", any("메타 뮤즈 — 주제 후보 3편 조사" == item
+                        for item in snap["cells"][2]["items"]), str(snap["cells"][2]))
+check("승인 사유 표시", any("예산 집행은 사장님 결재" in item
+                       for item in snap["cells"][3]["items"]), str(snap["cells"][3]))
+check("피드에 결론 카드 삽입", snap["feedConclCount"] >= 1
+      and "결정: 커뮤니티 중심 3주 파일럿 진행" in snap["feedConclText"],
+      snap["feedConclText"][:200])
+
+# 결론 카드 수동 저장
+ctx.eval("registry['conclusion-edit'].handlers.click();")
+check("수정 폼 열림", ctx.eval("registry['conclusion-form'].hidden") is False)
+check("수정 폼에 기존 결정 초기값", "파일럿" in ctx.eval("registry['concl-decided-input'].value"))
+ctx.eval("registry['conclusion-form'].handlers.submit({ preventDefault: function(){} });")
+snap = parse(ctx.eval(INSPECT_BOARDS))
+check("결론 카드 저장 요청", snap["lastConclusion"] is not None,
+      str(snap["lastConclusion"]))
+check("저장 본문에 기존 결정 포함",
+      snap["lastConclusion"] and snap["lastConclusion"].get("decided") == ["커뮤니티 중심 3주 파일럿 진행"],
+      str(snap["lastConclusion"]))
+check("저장 뒤 직접 작성 표시", "직접 작성" in snap["conclMeta"], snap["conclMeta"])
+
+# 안건 상태판
+check("안건 개수 표시", snap["agendaCount"] == "2건", snap["agendaCount"])
+check("안건 두 줄 렌더", len(snap["agendaItems"]) == 2, str(snap["agendaItems"])[:200])
+check("대기 안건 상태 칩", any("대기" in item["text"] and "12월 카페 연재 주제" in item["text"]
+                          for item in snap["agendaItems"]), str(snap["agendaItems"])[:200])
+check("담당 한 줄 표시", any("담당 뮤즈" in item["text"] for item in snap["agendaItems"]))
+check("담당 미정 표시", any("담당 미정" in item["text"] for item in snap["agendaItems"]))
+check("안건 빈 안내 숨김", snap["agendaEmptyHidden"] is True)
+
+ctx.eval("""
+(function () {
+  var item = registry['agenda-list'].children[0];
+  var status = item.descendants().filter(function (n) {
+    return n.classList.contains('agenda-status');
+  })[0];
+  status.handlers.click();
+})();
+""")
+snap = parse(ctx.eval(INSPECT_BOARDS))
+check("상태 칩 누르면 대기→진행 전송",
+      snap["lastUpdate"] and snap["lastUpdate"].get("status") == "active",
+      str(snap["lastUpdate"]))
+check("진행 상태로 다시 그려짐",
+      any("agenda-item--active" in item["cls"] for item in snap["agendaItems"]),
+      str([i["cls"] for i in snap["agendaItems"]]))
+
+# 안건을 선택하고 인용 답장까지 한 번에
+ctx.eval("""
+(function () {
+  var item = registry['agenda-list'].children[0];
+  var pick = item.descendants().filter(function (n) {
+    return n.classList.contains('agenda-action');
+  })[0];
+  pick.handlers.click();
+})();
+""")
+snap = parse(ctx.eval(INSPECT_BOARDS))
+check("안건 선택 표시", snap["agendaSelectedHidden"] is False
+      and "12월 카페 연재 주제" in snap["agendaSelected"], snap["agendaSelected"])
+
+ctx.eval("""
+(function () {
+  var room = registry['room-messages'];
+  var buttons = room.descendants().filter(function (n) {
+    return n.classList.contains('reply-button');
+  });
+  buttons[0].handlers.click();
+})();
+""")
+snap = parse(ctx.eval(INSPECT_BOARDS))
+check("↩ 누르면 답장 대상 고정", snap["replyBarHidden"] is False, str(snap["replyText"]))
+check("답장 인용문 표시", "신규 채널 전략 회의" in snap["replyText"], snap["replyText"])
+
+ctx.eval("registry['room-message'].value = '첫 발언에 대한 보충입니다';")
+ctx.eval("registry['room-form'].handlers.submit({ preventDefault: function(){} });")
+snap = parse(ctx.eval(INSPECT_BOARDS))
+check("답장 전송에 reply_to 포함", snap["lastSend"] and snap["lastSend"].get("reply_to") == "a1",
+      str(snap["lastSend"]))
+check("선택 안건 id 도 함께 전송", snap["lastSend"] and snap["lastSend"].get("agenda_id") == "g1",
+      str(snap["lastSend"]))
+check("전송 뒤 답장 대상 해제", snap["replyBarHidden"] is True)
+
+ctx.eval("""
+(function () {
+  var room = registry['room-messages'];
+  var buttons = room.descendants().filter(function (n) {
+    return n.classList.contains('reply-button');
+  });
+  buttons[0].handlers.click();
+})();
+""")
+ctx.eval("registry['reply-cancel'].handlers.click();")
+snap = parse(ctx.eval(INSPECT_BOARDS))
+check("답장 취소", snap["replyBarHidden"] is True)
+
+# ---------------------------------------------------------------------------
+# 5) 390px 반응형 규칙 존재
 # ---------------------------------------------------------------------------
 
 check("390px 미디어 쿼리 존재", "@media (max-width: 390px)" in CSS)
