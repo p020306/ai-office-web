@@ -502,8 +502,23 @@
     if (els.roomMessages) els.roomMessages.scrollTop = els.roomMessages.scrollHeight;
   }
 
+  function recommendMeetingTurns(text) {
+    var msg = String(text || '').trim();
+    var lower = msg.toLowerCase();
+    if (/끝장|심층|전면|시나리오|찬반|반박|대립|장기\s*전략|포트폴리오\s*개편|전수\s*재검토/.test(msg) || msg.length >= 140) {
+      return 8;
+    }
+    if (/비교|분석|설계|개선|조율|계획|추적\s*기준|리스크|장단점|검토/.test(msg) || msg.length >= 60) {
+      return 6;
+    }
+    return 4;
+  }
+
   function hintForMode() {
     if (state.chatMode === 'meeting') {
+      if (state.meetingTurns === 'auto') {
+        return '자동 턴 수: 주제 깊이에 따라 4·6·8턴을 자동 선택해요.';
+      }
       return state.meetingTurns + '턴 회의: 메타 뮤즈 → 피클 순서로 번갈아 답해요.';
     }
     return '한 번 묻고 한 번 답해요.';
@@ -511,6 +526,9 @@
 
   function placeholderForMode() {
     if (state.chatMode === 'meeting') {
+      if (state.meetingTurns === 'auto') {
+        return '회의 주제를 입력하세요 (4·6·8턴 자동 선택)';
+      }
       return state.meetingTurns + '턴 회의 주제를 입력하세요';
     }
     return '질문을 입력하세요';
@@ -552,7 +570,10 @@
     els.modeMeeting.setAttribute('aria-pressed', meeting ? 'true' : 'false');
     els.turnPills.hidden = !meeting;
     Array.prototype.forEach.call(els.turnPills.querySelectorAll('.pill'), function (pill) {
-      var active = Number(pill.dataset.turns) === state.meetingTurns;
+      var raw = pill.dataset.turns;
+      var active = state.meetingTurns === 'auto'
+        ? raw === 'auto'
+        : Number(raw) === state.meetingTurns;
       pill.classList.toggle('is-active', active);
       pill.setAttribute('aria-pressed', active ? 'true' : 'false');
     });
@@ -569,6 +590,12 @@
   }
 
   function setMeetingTurns(turns) {
+    if (turns === 'auto') {
+      state.meetingTurns = 'auto';
+      sessionStorage.setItem(TURNS_KEY, 'auto');
+      syncModeUi();
+      return;
+    }
     var value = Number(turns);
     if (!value || value < 2 || value > MAX_TURNS) value = 4;
     state.meetingTurns = value;
@@ -584,7 +611,7 @@
       return;
     }
     var meeting = state.chatMode === 'meeting';
-    var turns = meeting ? state.meetingTurns : 1;
+    var turns = !meeting ? 1 : (state.meetingTurns === 'auto' ? recommendMeetingTurns(message) : state.meetingTurns);
     els.roomSend.disabled = true;
     setText(els.roomStatus, '보내는 중…');
     api('/api/muse-chat/send', {
@@ -709,8 +736,13 @@
     bindEvents();
 
     state.chatMode = sessionStorage.getItem(MODE_KEY) === 'meeting' ? 'meeting' : 'single';
-    var storedTurns = Number(sessionStorage.getItem(TURNS_KEY));
-    state.meetingTurns = storedTurns >= 2 && storedTurns <= MAX_TURNS ? storedTurns : 4;
+    var rawTurns = sessionStorage.getItem(TURNS_KEY);
+    if (!rawTurns || rawTurns === 'auto') {
+      state.meetingTurns = 'auto';
+    } else {
+      var storedTurns = Number(rawTurns);
+      state.meetingTurns = storedTurns >= 2 && storedTurns <= MAX_TURNS ? storedTurns : 'auto';
+    }
     syncModeUi();
 
     var session = loadSession();
