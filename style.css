@@ -1315,16 +1315,21 @@ select:focus {
 
 .reply-button {
   border: 0;
-  background: none;
-  padding: 0 2px;
-  font-size: 12px;
+  background: rgba(20, 21, 15, 0.06);
+  border-radius: 999px;
+  padding: 0;
+  min-width: 22px;
+  min-height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
   line-height: 1;
-  color: var(--muted);
-  opacity: 0.75;
+  color: #55534a;
 }
 
 .reply-button:hover {
-  opacity: 1;
+  background: rgba(20, 21, 15, 0.14);
 }
 
 .reply-bar {
