@@ -21,7 +21,7 @@
     activeTab: 'orders',
     chatMode: 'single',
     meetingTurns: 'auto',
-    externalBot: '제미나이',
+    externalBot: '지피티 닷봇',
     feed: [],
     clearedAt: null,
     replyTimer: null,
@@ -551,9 +551,6 @@
 
   function hintForMode() {
     if (state.chatMode === 'external') {
-      if (state.externalBot === '제미나이') {
-        return '제미나이에게 바로 질문해요 (무료 Gemini API 실시간 응답).';
-      }
       return state.externalBot + ' 답변을 붙여넣으면 피클·뮤즈가 바로 이어서 토론해요.';
     }
     if (state.chatMode === 'meeting') {
@@ -567,9 +564,6 @@
 
   function placeholderForMode() {
     if (state.chatMode === 'external') {
-      if (state.externalBot === '제미나이') {
-        return '제미나이에게 물어볼 내용을 입력하세요';
-      }
       return state.externalBot + '에서 복사한 답변을 붙여넣으세요';
     }
     if (state.chatMode === 'meeting') {
@@ -653,7 +647,7 @@
   }
 
   function setExternalBot(bot) {
-    state.externalBot = bot || '제미나이';
+    state.externalBot = bot || '지피티 닷봇';
     syncModeUi();
   }
 
@@ -680,26 +674,6 @@
     }
     var external = state.chatMode === 'external';
     var meeting = state.chatMode === 'meeting';
-    if (external && state.externalBot === '제미나이') {
-      els.roomSend.disabled = true;
-      setText(els.roomStatus, '제미나이가 답변 작성 중…');
-      api('/api/gemini/ask', {
-        method: 'POST',
-        body: JSON.stringify({ prompt: message, include_recent: true })
-      }).then(function () {
-        els.roomMessage.value = '';
-        autosize(els.roomMessage);
-        return fetchFeed();
-      }).then(function () {
-        setText(els.roomStatus, hintForMode());
-        els.roomStatus.classList.remove('is-waiting');
-      }).catch(function (err) {
-        setText(els.roomStatus, err.message);
-      }).then(function () {
-        els.roomSend.disabled = false;
-      });
-      return;
-    }
     var turns = 1;
     var payloadMessage = message;
     if (external) {
