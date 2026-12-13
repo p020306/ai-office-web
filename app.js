@@ -77,12 +77,14 @@
 
   function nameOf(source) {
     if (source === 'pickle') return '피클';
+    if (source === 'gemini') return '제미나이';
     if (source === 'agent-room') return '메타 뮤즈';
     return '메타 뮤즈';
   }
 
   function roleOf(source) {
     if (source === 'pickle') return 'pickle';
+    if (source === 'gemini') return 'gemini';
     return 'muse';
   }
 
@@ -396,7 +398,7 @@
   function bubbleElement(role, name, text, badgeText, timestamp) {
     var wrap = el('div', 'msg msg--' + role);
     var avatar = el('div', 'msg-avatar');
-    avatar.textContent = role === 'me' ? '나' : (role === 'pickle' ? '피' : '뮤');
+    avatar.textContent = role === 'me' ? '나' : (role === 'pickle' ? '피' : (role === 'gemini' ? '제' : '뮤'));
     avatar.setAttribute('aria-hidden', 'true');
 
     var body = el('div', 'msg-body');
@@ -525,6 +527,9 @@
 
   function hintForMode() {
     if (state.chatMode === 'external') {
+      if (state.externalBot === '제미나이') {
+        return '제미나이에게 바로 질문해요 (무료 Gemini API 실시간 응답).';
+      }
       return state.externalBot + ' 답변을 붙여넣으면 피클·뮤즈가 바로 이어서 토론해요.';
     }
     if (state.chatMode === 'meeting') {
@@ -538,6 +543,9 @@
 
   function placeholderForMode() {
     if (state.chatMode === 'external') {
+      if (state.externalBot === '제미나이') {
+        return '제미나이에게 물어볼 내용을 입력하세요';
+      }
       return state.externalBot + '에서 복사한 답변을 붙여넣으세요';
     }
     if (state.chatMode === 'meeting') {
@@ -648,6 +656,26 @@
     }
     var external = state.chatMode === 'external';
     var meeting = state.chatMode === 'meeting';
+    if (external && state.externalBot === '제미나이') {
+      els.roomSend.disabled = true;
+      setText(els.roomStatus, '제미나이가 답변 작성 중…');
+      api('/api/gemini/ask', {
+        method: 'POST',
+        body: JSON.stringify({ prompt: message, include_recent: true })
+      }).then(function () {
+        els.roomMessage.value = '';
+        autosize(els.roomMessage);
+        return fetchFeed();
+      }).then(function () {
+        setText(els.roomStatus, hintForMode());
+        els.roomStatus.classList.remove('is-waiting');
+      }).catch(function (err) {
+        setText(els.roomStatus, err.message);
+      }).then(function () {
+        els.roomSend.disabled = false;
+      });
+      return;
+    }
     var turns = 1;
     var payloadMessage = message;
     if (external) {
