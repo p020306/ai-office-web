@@ -78,6 +78,7 @@
   function nameOf(source) {
     if (source === 'pickle') return '피클';
     if (source === 'gemini') return '제미나이';
+    if (source === 'instinct') return '인스팅트';
     if (source === 'agent-room') return '메타 뮤즈';
     return '메타 뮤즈';
   }
@@ -85,11 +86,15 @@
   function roleOf(source) {
     if (source === 'pickle') return 'pickle';
     if (source === 'gemini') return 'gemini';
+    if (source === 'instinct') return 'instinct';
     return 'muse';
   }
 
   function targetLabel(source) {
-    return source === 'pickle' ? '피클 AI' : '메타 뮤즈 AI';
+    if (source === 'pickle') return '피클 AI';
+    if (source === 'gemini') return '제미나이 AI';
+    if (source === 'instinct') return '인스팅트 AI';
+    return '메타 뮤즈 AI';
   }
 
   function ApiError(message, status) {
@@ -414,7 +419,7 @@
   function bubbleElement(role, name, text, badgeText, timestamp) {
     var wrap = el('div', 'msg msg--' + role);
     var avatar = el('div', 'msg-avatar');
-    avatar.textContent = role === 'me' ? '나' : (role === 'pickle' ? '피' : (role === 'gemini' ? '제' : '뮤'));
+    avatar.textContent = role === 'me' ? '나' : (role === 'pickle' ? '피' : (role === 'gemini' ? '제' : (role === 'instinct' ? '인' : '뮤')));
     avatar.setAttribute('aria-hidden', 'true');
 
     var body = el('div', 'msg-body');
