@@ -28,7 +28,7 @@ window.AI_OFFICE_CONFIG = {
 4. Render의 `ALLOWED_ORIGINS`에도 같은 주소를 넣습니다.
 
 > 폰에서 새 화면이 안 보이면 `index.html`의 `?v=` 값을 올려 캐시를 깨면 됩니다.
-> 지금 값은 `style.css?v=20261214a`, `app.js?v=20261214a` 입니다.
+> 지금 값은 `style.css?v=20261214b`, `app.js?v=20261214b` 입니다.
 
 ## 화면
 
