@@ -20,7 +20,7 @@
     session: null,
     activeTab: 'orders',
     chatMode: 'single',
-    meetingTurns: 'auto',
+    meetingTurns: 4,
     externalBot: '지피티 닷봇',
     feed: [],
     clearedAt: null,
@@ -817,11 +817,13 @@
     var storedMode = sessionStorage.getItem(MODE_KEY);
     state.chatMode = (storedMode === 'meeting' || storedMode === 'external') ? storedMode : 'single';
     var rawTurns = sessionStorage.getItem(TURNS_KEY);
-    if (!rawTurns || rawTurns === 'auto') {
+    if (rawTurns === 'auto') {
       state.meetingTurns = 'auto';
+    } else if (!rawTurns) {
+      state.meetingTurns = 4;
     } else {
       var storedTurns = Number(rawTurns);
-      state.meetingTurns = storedTurns >= 2 && storedTurns <= MAX_TURNS ? storedTurns : 'auto';
+      state.meetingTurns = storedTurns >= 2 && storedTurns <= MAX_TURNS ? storedTurns : 4;
     }
     syncModeUi();
 
