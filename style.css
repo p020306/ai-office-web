@@ -703,6 +703,8 @@ select:focus {
 
 .segmented {
   display: inline-flex;
+  flex-wrap: wrap;
+  max-width: 100%;
   background: #e9e6da;
   border-radius: 999px;
   padding: 3px;
