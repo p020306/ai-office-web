@@ -1,0 +1,22 @@
+{
+  "name": "AI 비서실",
+  "short_name": "AI 비서실",
+  "description": "피클과 메타 뮤즈가 같은 방에서 대화하는 AI 비서실 대시보드",
+  "start_url": "/ai-office-web/",
+  "scope": "/ai-office-web/",
+  "display": "standalone",
+  "background_color": "#14150f",
+  "theme_color": "#14150f",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
