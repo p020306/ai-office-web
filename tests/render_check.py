@@ -43,11 +43,13 @@ missing_ids = sorted(js_ids - html_ids)
 check("app.js 가 참조하는 모든 id 가 index.html 에 있음", not missing_ids, str(missing_ids))
 
 for element_id in ["tab-orders", "tab-room", "order-list", "room-messages", "turn-pills",
-                   "mode-single", "mode-meeting", "gsi-button"]:
+                   "mode-single", "mode-meeting", "mode-leaders", "gsi-button"]:
     check(f"#{element_id} 존재", f'id="{element_id}"' in HTML)
 
-check("회의 알약 4·6·8턴 3개", len(re.findall(r'data-turns="\d+"', HTML)) == 3)
+check("회의 알약 2·4·6·8턴 4개", len(re.findall(r'data-turns="\d+"', HTML)) == 4)
+check("2턴 알약은 기본 숨김(팀장간 대화 전용)", 'data-turns="2" aria-pressed="false" hidden' in HTML)
 check("기본 4턴 선택 표시", 'data-turns="4" aria-pressed="true"' in HTML)
+check("비서실 지시에 팀장간 대화 대상 있음", 'value="leaders"' in HTML)
 check("index.html 에 비밀값 없음", "RELAY_SHARED_KEY" not in HTML and "shared" not in HTML.lower())
 
 # config.js 는 공개 값만 (클라이언트 ID·릴레이 주소는 공개, 비밀값은 금지)
@@ -210,7 +212,7 @@ function makeElement(tag) { return new Element(tag); }
 
 function registerParentBubbles() {
   var pills = registry['turn-pills'];
-  ['4', '6', '8'].forEach(function (turns) {
+  ['auto', '2', '4', '6', '8'].forEach(function (turns) {
     var pill = makeElement('button');
     pill.className = 'pill' + (turns === '4' ? ' is-active' : '');
     pill.dataset.turns = turns;
@@ -580,6 +582,44 @@ snap = parse(ctx.eval(INSPECT))
 sent = snap["lastSend"]
 check("회의 전송 body source=web", sent and sent["source"] == "web", str(sent))
 check("회의 전송 body meeting_turns=6", sent and sent["meeting_turns"] == 6, str(sent))
+check("일반 회의는 mode=auto", sent and sent["mode"] == "auto", str(sent))
+
+# 팀장간 대화 모드
+ctx.eval("registry['mode-leaders'].handlers.click();")
+snap = parse(ctx.eval(INSPECT))
+check("팀장간 대화 모드 활성",
+      ctx.eval("registry['mode-leaders'].classList.contains('is-active')") is True)
+check("팀장간 버튼 aria-pressed",
+      ctx.eval("registry['mode-leaders'].getAttribute('aria-pressed')") == "true")
+check("팀장간 placeholder", "팀장간" in snap["placeholder"], snap["placeholder"])
+check("'자동' 알약은 팀장간 모드에서 숨김",
+      ctx.eval("(function(){\n  var pills = registry['turn-pills'].querySelectorAll('.pill');\n"
+               "  for (var i = 0; i < pills.length; i++) {\n"
+               "    if (pills[i].dataset.turns === 'auto') return pills[i].hidden;\n  }\n"
+               "  return false;\n})()"))
+check("'2턴' 알약은 팀장간 모드에서 보임",
+      ctx.eval("(function(){\n  var pills = registry['turn-pills'].querySelectorAll('.pill');\n"
+               "  for (var i = 0; i < pills.length; i++) {\n"
+               "    if (pills[i].dataset.turns === '2') return pills[i].hidden;\n  }\n"
+               "  return true;\n})()") is False)
+ctx.eval("""
+(function(){
+  var pills = registry['turn-pills'].querySelectorAll('.pill');
+  for (var i = 0; i < pills.length; i++) {
+    if (pills[i].dataset.turns === '2') { pills[i].handlers.click(); }
+  }
+})();
+""")
+ctx.eval("registry['room-message'].value = '팀장회의 시작하자';")
+ctx.eval("registry['room-form'].handlers.submit({ preventDefault: function(){} });")
+snap = parse(ctx.eval(INSPECT))
+sent = snap["lastSend"]
+check("팀장간 대화는 mode=leaders_only", sent and sent["mode"] == "leaders_only", str(sent))
+check("팀장간 대화는 meeting_turns=2", sent and sent["meeting_turns"] == 2, str(sent))
+check("팀장간 2턴이 저장됨", snap["storedTurns"] == "2", str(snap["storedTurns"]))
+ctx.eval("registry['mode-meeting'].handlers.click();")
+snap = parse(ctx.eval(INSPECT))
+check("자동 회의로 돌아오면 2턴은 4턴으로 복귀", snap["storedTurns"] == "4", str(snap["storedTurns"]))
 
 # 화면 비우기는 서버에 표시 기준만 남기고 원본은 그대로 둔다
 before = len(snap["room"])

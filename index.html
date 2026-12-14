@@ -8,7 +8,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-192.png">
-  <link rel="stylesheet" href="style.css?v=20261214b">
+  <link rel="stylesheet" href="style.css?v=20261214c">
 </head>
 <body>
   <div id="boot-screen" class="boot-screen" aria-live="polite">
@@ -65,6 +65,7 @@
               <option value="gemini">제미나이</option>
               <option value="instinct">인스팅트</option>
               <option value="grok">그록봇</option>
+              <option value="leaders">👥 팀장간 대화 (피클·그록봇)</option>
             </select>
           </div>
           <div class="field">
@@ -188,10 +189,12 @@
             <div class="segmented" role="group" aria-label="질문 방식">
               <button id="mode-single" class="segment is-active" type="button" aria-pressed="true">💬 1회 질문</button>
               <button id="mode-meeting" class="segment" type="button" aria-pressed="false">🤝 자동 회의</button>
+              <button id="mode-leaders" class="segment" type="button" aria-pressed="false" title="피클·그록봇만 교대로 답합니다">👥 팀장간</button>
               <button id="mode-external" class="segment" type="button" aria-pressed="false">🧩 봇 의견</button>
             </div>
             <div id="turn-pills" class="turn-pills" role="group" aria-label="회의 턴 수" hidden>
               <button class="pill" type="button" data-turns="auto" aria-pressed="false">자동</button>
+              <button class="pill" type="button" data-turns="2" aria-pressed="false" hidden>2턴</button>
               <button class="pill is-active" type="button" data-turns="4" aria-pressed="true">4턴</button>
               <button class="pill" type="button" data-turns="6" aria-pressed="false">6턴</button>
               <button class="pill" type="button" data-turns="8" aria-pressed="false">8턴</button>
@@ -213,6 +216,6 @@
 
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="config.js?v=20261213i"></script>
-  <script src="app.js?v=20261214b"></script>
+  <script src="app.js?v=20261214c"></script>
 </body>
 </html>

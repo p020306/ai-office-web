@@ -22,6 +22,9 @@
   var AGENDA_STATUS = { waiting: '대기', active: '진행', done: '완료' };
   var AGENDA_NEXT = { waiting: 'active', active: 'done', done: 'waiting' };
 
+  // 팀장간 대화는 두 팀장이 교대로 답하므로 2턴부터 의미가 있다.
+  var LEADER_ONLY_MIN_TURNS = 2;
+
   var state = {
     session: null,
     activeTab: 'orders',
@@ -137,7 +140,13 @@
   }
 
   function stripMeetingHeader(message) {
-    return String(message || '').replace(/^\[자동 회의 \d+\/\d+\]\s*/, '');
+    return String(message || '').replace(/^\[(?:자동 회의|팀장간 대화) \d+\/\d+\]\s*/, '');
+  }
+
+  function meetingBadge(item) {
+    var turn = item.turn_index || 0;
+    var max = item.max_turns || 0;
+    return (item.leaders_only ? '팀장간 ' : '회의 ') + turn + '/' + max;
   }
 
   function nameOf(source) {
@@ -453,6 +462,27 @@
       return;
     }
     setText(els.orderStatus, '보내는 중…');
+    if (els.orderTarget.value === 'leaders') {
+      // 비서실 지시에서 팀장간 대화를 고르면 두 팀장만의 대화를 채팅방에 연다.
+      api('/api/muse-chat/send', {
+        method: 'POST',
+        body: JSON.stringify({
+          message: message,
+          source: 'web',
+          meeting_turns: LEADER_ONLY_MIN_TURNS,
+          mode: 'leaders_only'
+        })
+      }).then(function () {
+        els.orderMessage.value = '';
+        setText(els.orderStatus, '팀장간 대화를 시작했어요. 채팅방에서 확인하세요.');
+        switchTab('room');
+      }).catch(function (err) {
+        setText(els.orderStatus, err.message);
+      }).then(function () {
+        els.orderSend.disabled = false;
+      });
+      return;
+    }
     api('/api/muse-chat/send', {
       method: 'POST',
       body: JSON.stringify({ message: message, source: els.orderTarget.value, meeting_turns: 1 })
@@ -595,7 +625,8 @@
     var wrap = el('div', 'relay-badge');
     var label = item.source === 'pickle' ? '피클 AI에게' : targetLabel(item.source) + '에게';
     var phase = item.status === 'done' ? '답변 도착' : '전달 중';
-    wrap.textContent = '🤝 회의 ' + (item.turn_index || 0) + '/' + (item.max_turns || 0)
+    wrap.textContent = (item.leaders_only ? '👥 팀장간 ' : '🤝 회의 ')
+      + (item.turn_index || 0) + '/' + (item.max_turns || 0)
       + ' · ' + label + ' ' + phase;
     return wrap;
   }
@@ -664,14 +695,14 @@
           if (extMatch) {
             container.appendChild(bubbleElement(
               'me', extMatch[1], extMatch[2].replace(/\n\n위 외부 봇 의견을 바탕으로[\s\S]*$/, ''),
-              '외부 합류 · 회의 ' + turn + '/' + max, item.created_at,
+              '외부 합류 · ' + meetingBadge(item), item.created_at,
               { id: item.id, replyable: true,
                 onReply: makeReplyHandler(item, '나',
                   extMatch[2].replace(/\n\n위 외부 봇 의견을 바탕으로[\s\S]*$/, '')) }));
           } else {
             container.appendChild(bubbleElement(
               'me', '나', rawMsg,
-              '회의 ' + turn + '/' + max, item.created_at,
+              meetingBadge(item), item.created_at,
               { id: item.id, replyable: true,
                 onReply: makeReplyHandler(item, '나', rawMsg) }));
           }
@@ -688,7 +719,7 @@
       if (hasReply) {
         container.appendChild(bubbleElement(
           roleOf(item.source), nameOf(item.source), item.reply,
-          isMeeting ? '회의 ' + turn + '/' + max : '', item.replied_at || item.created_at,
+          isMeeting ? meetingBadge(item) : '', item.replied_at || item.created_at,
           { id: item.id, replyable: true,
             onReply: makeReplyHandler(item, nameOf(item.source), item.reply),
             quote: item.reply_quote }));
@@ -1082,6 +1113,9 @@
     if (state.chatMode === 'external') {
       return state.externalBot + ' 답변을 붙여넣으면 피클·뮤즈가 바로 이어서 토론해요.';
     }
+    if (state.chatMode === 'leaders') {
+      return '팀장간 대화: 피클·그록봇만 교대로 답해요(실무진·제미나이 호출 없음).';
+    }
     if (state.chatMode === 'meeting') {
       if (state.meetingTurns === 'auto') {
         return '자동 턴 수: 주제 깊이에 따라 4·6·8턴을 자동 선택해요.';
@@ -1094,6 +1128,9 @@
   function placeholderForMode() {
     if (state.chatMode === 'external') {
       return state.externalBot + '에서 복사한 답변을 붙여넣으세요';
+    }
+    if (state.chatMode === 'leaders') {
+      return '팀장간 대화 주제를 입력하세요 (예: 이번 주 업무분장 정리하자)';
     }
     if (state.chatMode === 'meeting') {
       if (state.meetingTurns === 'auto') {
@@ -1136,22 +1173,28 @@
   function syncModeUi() {
     var single = state.chatMode === 'single';
     var meeting = state.chatMode === 'meeting';
+    var leaders = state.chatMode === 'leaders';
     var external = state.chatMode === 'external';
     els.modeSingle.classList.toggle('is-active', single);
     els.modeMeeting.classList.toggle('is-active', meeting);
+    if (els.modeLeaders) els.modeLeaders.classList.toggle('is-active', leaders);
     if (els.modeExternal) els.modeExternal.classList.toggle('is-active', external);
     els.modeSingle.setAttribute('aria-pressed', single ? 'true' : 'false');
     els.modeMeeting.setAttribute('aria-pressed', meeting ? 'true' : 'false');
+    if (els.modeLeaders) els.modeLeaders.setAttribute('aria-pressed', leaders ? 'true' : 'false');
     if (els.modeExternal) els.modeExternal.setAttribute('aria-pressed', external ? 'true' : 'false');
-    els.turnPills.hidden = !meeting;
+    els.turnPills.hidden = !(meeting || leaders);
     if (els.externalPills) els.externalPills.hidden = !external;
     Array.prototype.forEach.call(els.turnPills.querySelectorAll('.pill'), function (pill) {
       var raw = pill.dataset.turns;
+      // '자동'은 일반 회의 전용, '2턴'은 팀장간 대화 전용
+      var usable = raw === 'auto' ? meeting : (raw === '2' ? leaders : meeting || leaders);
+      pill.hidden = !usable;
       var active = state.meetingTurns === 'auto'
         ? raw === 'auto'
         : Number(raw) === state.meetingTurns;
-      pill.classList.toggle('is-active', active);
-      pill.setAttribute('aria-pressed', active ? 'true' : 'false');
+      pill.classList.toggle('is-active', active && usable);
+      pill.setAttribute('aria-pressed', active && usable ? 'true' : 'false');
     });
     if (els.externalPills) {
       Array.prototype.forEach.call(els.externalPills.querySelectorAll('.pill'), function (pill) {
@@ -1167,10 +1210,22 @@
   }
 
   function setChatMode(mode) {
-    if (mode === 'meeting' || mode === 'external') {
+    if (mode === 'meeting' || mode === 'external' || mode === 'leaders') {
       state.chatMode = mode;
     } else {
       state.chatMode = 'single';
+    }
+    // 팀장간 대화는 최소 2턴, 일반 회의는 '자동' 또는 4턴부터
+    if (state.chatMode === 'leaders') {
+      if (state.meetingTurns === 'auto' || Number(state.meetingTurns) < LEADER_ONLY_MIN_TURNS) {
+        state.meetingTurns = LEADER_ONLY_MIN_TURNS;
+        sessionStorage.setItem(TURNS_KEY, String(LEADER_ONLY_MIN_TURNS));
+      }
+    } else if (state.chatMode === 'meeting') {
+      if (Number(state.meetingTurns) === LEADER_ONLY_MIN_TURNS) {
+        state.meetingTurns = 4;
+        sessionStorage.setItem(TURNS_KEY, '4');
+      }
     }
     sessionStorage.setItem(MODE_KEY, state.chatMode);
     syncModeUi();
@@ -1204,16 +1259,26 @@
     }
     var external = state.chatMode === 'external';
     var meeting = state.chatMode === 'meeting';
+    var leaders = state.chatMode === 'leaders';
     var turns = 1;
     var payloadMessage = message;
+    var mode = 'auto';
     if (external) {
       turns = 4;
       payloadMessage = '[외부 봇 의견 · ' + state.externalBot + '] ' + message
         + '\n\n위 외부 봇 의견을 바탕으로 피클·뮤즈가 검토하고 이어서 의견을 정리해 주세요.';
+    } else if (leaders) {
+      // 팀장간 대화: 피클·그록봇만 교대로 답한다. 서버에도 leaders_only 로 못박는다.
+      turns = state.meetingTurns === 'auto'
+        ? LEADER_ONLY_MIN_TURNS
+        : Number(state.meetingTurns);
+      if (!turns || turns < LEADER_ONLY_MIN_TURNS) turns = LEADER_ONLY_MIN_TURNS;
+      mode = 'leaders_only';
     } else if (meeting) {
       turns = state.meetingTurns === 'auto' ? recommendMeetingTurns(message) : state.meetingTurns;
+      mode = 'auto';
     }
-    var payload = { message: payloadMessage, source: 'web', meeting_turns: turns };
+    var payload = { message: payloadMessage, source: 'web', meeting_turns: turns, mode: mode };
     if (state.replyTarget && state.replyTarget.id) {
       payload.reply_to = state.replyTarget.id;
       payload.reply_quote = {
@@ -1398,6 +1463,7 @@
     els.logoutButton.addEventListener('click', function () { logout(''); });
     els.modeSingle.addEventListener('click', function () { setChatMode('single'); });
     els.modeMeeting.addEventListener('click', function () { setChatMode('meeting'); });
+    if (els.modeLeaders) els.modeLeaders.addEventListener('click', function () { setChatMode('leaders'); });
     if (els.modeExternal) els.modeExternal.addEventListener('click', function () { setChatMode('external'); });
     Array.prototype.forEach.call(els.turnPills.querySelectorAll('.pill'), function (pill) {
       pill.addEventListener('click', function () { setMeetingTurns(pill.dataset.turns); });
@@ -1520,6 +1586,7 @@
       agendaStatusLine: $('agenda-status-line'),
       modeSingle: $('mode-single'),
       modeMeeting: $('mode-meeting'),
+      modeLeaders: $('mode-leaders'),
       modeExternal: $('mode-external'),
       turnPills: $('turn-pills'),
       externalPills: $('external-pills')
@@ -1528,7 +1595,8 @@
     bindEvents();
 
     var storedMode = sessionStorage.getItem(MODE_KEY);
-    state.chatMode = (storedMode === 'meeting' || storedMode === 'external') ? storedMode : 'single';
+    state.chatMode = (storedMode === 'meeting' || storedMode === 'external' || storedMode === 'leaders')
+      ? storedMode : 'single';
     var rawTurns = sessionStorage.getItem(TURNS_KEY);
     if (rawTurns === 'auto') {
       state.meetingTurns = 'auto';

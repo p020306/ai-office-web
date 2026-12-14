@@ -728,6 +728,20 @@ select:focus {
   box-shadow: 0 1px 3px rgba(20, 21, 15, 0.14);
 }
 
+/* 질문 방식이 4개(1회·자동 회의·팀장간·봇 의견)라 좁은 화면에서는 한 줄에 두고 옆으로 넘긴다. */
+@media (max-width: 460px) {
+  .segmented {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+
+  .segmented::-webkit-scrollbar {
+    display: none;
+  }
+}
+
 .turn-pills {
   display: flex;
   gap: 6px;
