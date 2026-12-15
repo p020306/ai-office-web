@@ -50,6 +50,16 @@ check("회의 알약 2·4·6·8턴 4개", len(re.findall(r'data-turns="\d+"', HT
 check("2턴 알약은 기본 숨김(팀장간 대화 전용)", 'data-turns="2" aria-pressed="false" hidden' in HTML)
 check("기본 4턴 선택 표시", 'data-turns="4" aria-pressed="true"' in HTML)
 check("비서실 지시에 팀장간 대화 대상 있음", 'value="leaders"' in HTML)
+check("비서실 지시 대상에 부이 있음", '<option value="bui">부이</option>' in HTML)
+check("app.js 가 부이 라벨·역할을 안다",
+      "if (source === 'bui') return '부이';" in APP and "if (role === 'bui') return '부';" in APP)
+check("app.js 가 부이 대기 수를 읽음", "bui_pending_count" in APP)
+check("style.css 에 부이 말풍선·칩 색", ".msg--bui .bubble" in CSS and ".chip--bui" in CSS)
+css_ver = re.search(r'style\.css\?v=([0-9a-z]+)', HTML)
+js_ver = re.search(r'app\.js\?v=([0-9a-z]+)', HTML)
+check("CSS·JS 캐시 버스터 버전 일치",
+      bool(css_ver and js_ver and css_ver.group(1) == js_ver.group(1)),
+      f"{css_ver.group(1) if css_ver else None} / {js_ver.group(1) if js_ver else None}")
 check("index.html 에 비밀값 없음", "RELAY_SHARED_KEY" not in HTML and "shared" not in HTML.lower())
 
 # config.js 는 공개 값만 (클라이언트 ID·릴레이 주소는 공개, 비밀값은 금지)

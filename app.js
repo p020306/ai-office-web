@@ -153,6 +153,7 @@
     if (source === 'pickle') return '피클';
     if (source === 'gemini') return '제미나이';
     if (source === 'instinct') return '인스팅트';
+    if (source === 'bui') return '부이';
     if (source === 'grok') return '그록봇';
     if (source === 'agent-room') return '메타 뮤즈';
     return '메타 뮤즈';
@@ -162,6 +163,7 @@
     if (source === 'pickle') return 'pickle';
     if (source === 'gemini') return 'gemini';
     if (source === 'instinct') return 'instinct';
+    if (source === 'bui') return 'bui';
     if (source === 'grok') return 'grok';
     return 'muse';
   }
@@ -171,6 +173,7 @@
     if (role === 'pickle') return '피';
     if (role === 'gemini') return '제';
     if (role === 'instinct') return '인';
+    if (role === 'bui') return '부';
     if (role === 'grok') return '그';
     return '뮤';
   }
@@ -179,6 +182,7 @@
     if (source === 'pickle') return '피클 AI';
     if (source === 'gemini') return '제미나이 AI';
     if (source === 'instinct') return '인스팅트 AI';
+    if (source === 'bui') return '부이 AI';
     if (source === 'grok') return '그록봇';
     return '메타 뮤즈 AI';
   }
@@ -503,9 +507,11 @@
   function fetchSignal() {
     return api('/api/muse-chat/signal').then(function (data) {
       setText(els.orderStatus,
-        '피클 대기 ' + data.pickle_pending_count + ' · 뮤즈 대기 ' + data.agent_pending_count);
+        '피클 대기 ' + data.pickle_pending_count + ' · 뮤즈 대기 ' + data.agent_pending_count
+        + ' · 부이 대기 ' + (data.bui_pending_count || 0));
       var total = (data.pickle_pending_count || 0) + (data.agent_pending_count || 0)
-        + (data.instinct_pending_count || 0) + (data.grok_pending_count || 0);
+        + (data.instinct_pending_count || 0) + (data.bui_pending_count || 0)
+        + (data.grok_pending_count || 0);
       els.orderStatus.classList.toggle('is-waiting', total > 0);
     }).catch(function (err) {
       if (state.session) setText(els.orderStatus, err.message);
