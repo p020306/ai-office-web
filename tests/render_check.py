@@ -51,6 +51,16 @@ check("2턴 알약은 기본 숨김(팀장간 대화 전용)", 'data-turns="2" a
 check("기본 4턴 선택 표시", 'data-turns="4" aria-pressed="true"' in HTML)
 check("비서실 지시에 팀장간 대화 대상 있음", 'value="leaders"' in HTML)
 check("비서실 지시 대상에 부이 있음", '<option value="bui">부이</option>' in HTML)
+check("비서실 지시 대상에 큐(cue) 있음", '<option value="cue">큐</option>' in HTML)
+check("app.js 가 큐 라벨·역할·아바타를 안다",
+      "if (source === 'cue') return '큐';" in APP
+      and "if (source === 'cue') return 'cue';" in APP
+      and "if (role === 'cue') return '큐';" in APP
+      and "if (source === 'cue') return '큐 AI';" in APP)
+check("app.js 가 author 를 직원 이름으로 읽음", "authorSourceOf" in APP and "KNOWN_AUTHORS" in APP)
+check("app.js 가 큐 대기 수를 읽음", "cue_pending_count" in APP)
+check("style.css 에 큐 말풍선·칩 색", ".msg--cue .bubble" in CSS and ".chip--cue" in CSS
+      and ".msg--cue .msg-avatar" in CSS)
 check("app.js 가 부이 라벨·역할을 안다",
       "if (source === 'bui') return '부이';" in APP and "if (role === 'bui') return '부';" in APP)
 check("app.js 가 부이 대기 수를 읽음", "bui_pending_count" in APP)
@@ -281,7 +291,15 @@ var feedItems = [
     acked: true, meeting_id: null, topic: null, turn_index: 0, max_turns: 1, turns_left: 1 },
   { id: 'b2', message: '피클, 내일 아침 브리핑 자료 확인해 줘', source: 'pickle',
     status: 'pending', reply: null, created_at: '2026-12-13T01:04:00.000000Z',
-    replied_at: null, acked: false, meeting_id: null, topic: null, turn_index: 0, max_turns: 1, turns_left: 1 }
+    replied_at: null, acked: false, meeting_id: null, topic: null, turn_index: 0, max_turns: 1, turns_left: 1 },
+  { id: 'q1', message: '큐, 새로 올라온 소식 세 줄로 정리해 줘', source: 'cue', author: null,
+    status: 'done', reply: '큐가 정리했습니다. 1) 연재 일정 2) 카페 공지 3) 신간 소식',
+    created_at: '2026-12-13T01:06:00.000000Z', replied_at: '2026-12-13T01:06:40.000000Z',
+    acked: true, meeting_id: null, topic: null, turn_index: 0, max_turns: 1, turns_left: 1 },
+  { id: 'q2', message: '큐가 모은 자료를 피클에게 넘깁니다', source: 'pickle', author: 'cue',
+    status: 'done', reply: '자료 받았습니다. 내일 브리핑에 반영하겠습니다.',
+    created_at: '2026-12-13T01:07:00.000000Z', replied_at: '2026-12-13T01:07:30.000000Z',
+    acked: true, meeting_id: null, topic: null, turn_index: 0, max_turns: 1, turns_left: 1 }
 ];
 
 function jsonResponse(status, data) {
@@ -376,8 +394,9 @@ function fetch(url, opts) {
     return OK(jsonResponse(200, { items: [], count: 0 }));
   }
   if (path === '/api/muse-chat/signal') {
-    return OK(jsonResponse(200, { has_pending: true, pending_count: 2,
-      pickle_pending_count: 1, agent_pending_count: 1 }));
+    return OK(jsonResponse(200, { has_pending: true, pending_count: 3,
+      pickle_pending_count: 1, agent_pending_count: 1, bui_pending_count: 0,
+      cue_pending_count: 1, grok_pending_count: 0, instinct_pending_count: 0 }));
   }
   if (path === '/api/muse-chat/ack') {
     return OK(jsonResponse(200, { ok: true, acked: 0 }));
@@ -422,7 +441,12 @@ INSPECT = r"""
       .map(function (n) { return { cls: n.className, text: n.textContent }; });
     var badges = node.descendants().filter(function (n) { return n.classList.contains('meeting-badge'); })
       .map(function (n) { return n.textContent; });
-    return { cls: node.className, text: node.textContent, bubbles: bubbles, badges: badges, chips: chips };
+    var names = node.descendants().filter(function (n) { return n.classList.contains('msg-name'); })
+      .map(function (n) { return n.textContent; });
+    var avatars = node.descendants().filter(function (n) { return n.classList.contains('msg-avatar'); })
+      .map(function (n) { return n.textContent; });
+    return { cls: node.className, text: node.textContent, bubbles: bubbles, badges: badges,
+      names: names, avatars: avatars, chips: chips };
   }
   var room = registry['room-messages'];
   var orders = registry['order-list'];
@@ -556,6 +580,27 @@ check("메시지마다 회의 n/N 배지 표시",
       any(any(b and b.startswith("회의 ") for b in item["badges"]) for item in room))
 check("회의 2/4 배지가 두 번째 뮤즈 말풍선에도 붙음",
       any("회의 2/4" in item["badges"] for item in room))
+
+# 큐(cue) — 이름표·아바타·색이 메타 뮤즈로 새지 않는지
+cue_reply = [item for item in room if "큐가 정리했습니다" in item["text"]]
+check("큐 답변은 왼쪽 살구색(msg--cue)",
+      bool(cue_reply) and cue_reply[0]["cls"].startswith("msg msg--cue"),
+      str([i["cls"] for i in cue_reply]))
+check("큐 답변 이름표·아바타가 큐",
+      bool(cue_reply) and "큐" in cue_reply[0]["names"] and "큐" in cue_reply[0]["avatars"],
+      str(cue_reply[0]["names"] if cue_reply else None))
+check("큐 답변이 메타 뮤즈로 표시되지 않음",
+      bool(cue_reply) and "메타 뮤즈" not in cue_reply[0]["names"],
+      str(cue_reply[0]["names"] if cue_reply else None))
+cue_written = [item for item in room
+               if "큐가 모은 자료" in item["text"] and not item["text"].startswith("자료 받았습니다")]
+check("author=cue 글은 '나' 대신 큐 말풍선",
+      bool(cue_written) and cue_written[0]["cls"].startswith("msg msg--cue")
+      and "큐" in cue_written[0]["names"] and "나" not in cue_written[0]["names"],
+      str([(i["cls"], i["names"]) for i in cue_written]))
+check("큐가 넣은 글에 달린 피클 답변은 피클 말풍선",
+      any(item["cls"].startswith("msg msg--pickle") and "피클" in item["names"]
+          and "자료 받았습니다" in item["text"] for item in room))
 check("상태줄에 '다음 답변을 기다려요'", "다음 답변을 기다려요" in snap["roomStatus"], snap["roomStatus"])
 check("상태줄 대기 표시", snap["roomWait"] is True)
 
@@ -664,6 +709,21 @@ sent = snap["lastSend"]
 check("1회 지시는 meeting_turns=1", sent and sent["meeting_turns"] == 1, str(sent))
 check("1회 지시 대상 pickle", sent and sent["source"] == "pickle", str(sent))
 check("답변 대기 문구", "답변을 기다리는 중" in orders[0]["text"])
+
+# 탭 1에서 큐에게 지시
+ctx.eval("registry['order-target'].value = 'cue';")
+ctx.eval("registry['order-message'].value = '큐에게 첫 업무 지시';")
+ctx.eval("registry['order-form'].handlers.submit({ preventDefault: function(){} });")
+snap = parse(ctx.eval(INSPECT))
+orders = snap["orders"]
+check("큐 지시 카드 생성",
+      len(orders) == 2 and "큐에게 첫 업무 지시" in orders[1]["text"], str(orders)[-200:])
+check("지시 카드에 대상 칩(큐)",
+      any("chip--cue" in c["cls"] and c["text"] == "큐" for c in orders[1]["chips"]),
+      str(orders[1]["chips"]))
+sent = snap["lastSend"]
+check("1회 지시 대상 cue", sent and sent["source"] == "cue", str(sent))
+check("대기 표시에 큐 포함", "큐 대기 1" in snap["orderStatus"], snap["orderStatus"])
 
 # ---------------------------------------------------------------------------
 # 4) 결론 카드 · 안건 상태판 · 인용 답장
