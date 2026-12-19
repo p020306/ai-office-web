@@ -61,6 +61,16 @@ check("app.js 가 author 를 직원 이름으로 읽음", "authorSourceOf" in AP
 check("app.js 가 큐 대기 수를 읽음", "cue_pending_count" in APP)
 check("style.css 에 큐 말풍선·칩 색", ".msg--cue .bubble" in CSS and ".chip--cue" in CSS
       and ".msg--cue .msg-avatar" in CSS)
+check("비서실 지시 대상에 키링(keyring) 있음", '<option value="keyring">키링</option>' in HTML)
+check("app.js 가 키링 라벨·역할·아바타를 안다",
+      "if (source === 'keyring') return '키링';" in APP
+      and "if (source === 'keyring') return 'keyring';" in APP
+      and "if (role === 'keyring') return '키';" in APP
+      and "if (source === 'keyring') return '키링 AI';" in APP)
+check("app.js KNOWN_AUTHORS 에 keyring 포함", "keyring: 1" in APP)
+check("app.js 가 키링 대기 수를 읽음", "keyring_pending_count" in APP)
+check("style.css 에 키링 말풍선·칩 색", ".msg--keyring .bubble" in CSS and ".chip--keyring" in CSS
+      and ".msg--keyring .msg-avatar" in CSS)
 check("app.js 가 부이 라벨·역할을 안다",
       "if (source === 'bui') return '부이';" in APP and "if (role === 'bui') return '부';" in APP)
 check("app.js 가 부이 대기 수를 읽음", "bui_pending_count" in APP)
@@ -299,6 +309,14 @@ var feedItems = [
   { id: 'q2', message: '큐가 모은 자료를 피클에게 넘깁니다', source: 'pickle', author: 'cue',
     status: 'done', reply: '자료 받았습니다. 내일 브리핑에 반영하겠습니다.',
     created_at: '2026-12-13T01:07:00.000000Z', replied_at: '2026-12-13T01:07:30.000000Z',
+    acked: true, meeting_id: null, topic: null, turn_index: 0, max_turns: 1, turns_left: 1 },
+  { id: 'k1', message: '키링, 세 책 각주 초안 정리해 줘', source: 'keyring', author: null,
+    status: 'done', reply: '키링이 정리했습니다. 1) 통계 출처 2) 공고 발행일 3) 각주 초안',
+    created_at: '2026-12-19T01:00:00.000000Z', replied_at: '2026-12-19T01:00:40.000000Z',
+    acked: true, meeting_id: null, topic: null, turn_index: 0, max_turns: 1, turns_left: 1 },
+  { id: 'k2', message: '키링이 점검한 각주 초안을 피클에게 넘깁니다', source: 'pickle', author: 'keyring',
+    status: 'done', reply: '각주 초안 받았습니다. 책 방 취합에 넘기겠습니다.',
+    created_at: '2026-12-19T01:01:00.000000Z', replied_at: '2026-12-19T01:01:30.000000Z',
     acked: true, meeting_id: null, topic: null, turn_index: 0, max_turns: 1, turns_left: 1 }
 ];
 
@@ -396,7 +414,8 @@ function fetch(url, opts) {
   if (path === '/api/muse-chat/signal') {
     return OK(jsonResponse(200, { has_pending: true, pending_count: 3,
       pickle_pending_count: 1, agent_pending_count: 1, bui_pending_count: 0,
-      cue_pending_count: 1, grok_pending_count: 0, instinct_pending_count: 0 }));
+      cue_pending_count: 1, keyring_pending_count: 1, grok_pending_count: 0,
+      instinct_pending_count: 0 }));
   }
   if (path === '/api/muse-chat/ack') {
     return OK(jsonResponse(200, { ok: true, acked: 0 }));
@@ -601,6 +620,26 @@ check("author=cue 글은 '나' 대신 큐 말풍선",
 check("큐가 넣은 글에 달린 피클 답변은 피클 말풍선",
       any(item["cls"].startswith("msg msg--pickle") and "피클" in item["names"]
           and "자료 받았습니다" in item["text"] for item in room))
+
+# 키링(keyring) — 이름표·아바타·색이 다른 직원으로 새지 않는지
+keyring_reply = [item for item in room if "키링이 정리했습니다" in item["text"]]
+check("키링 답변은 왼쪽 장미색(msg--keyring)",
+      bool(keyring_reply) and keyring_reply[0]["cls"].startswith("msg msg--keyring"),
+      str([i["cls"] for i in keyring_reply]))
+check("키링 답변 이름표·아바타가 키링",
+      bool(keyring_reply) and "키링" in keyring_reply[0]["names"] and "키" in keyring_reply[0]["avatars"],
+      str(keyring_reply[0]["names"] if keyring_reply else None))
+check("키링 답변이 메타 뮤즈·큐로 표시되지 않음",
+      bool(keyring_reply) and "메타 뮤즈" not in keyring_reply[0]["names"]
+      and "큐" not in keyring_reply[0]["names"],
+      str(keyring_reply[0]["names"] if keyring_reply else None))
+keyring_written = [item for item in room
+                   if "키링이 점검한 각주" in item["text"]
+                   and not item["text"].startswith("각주 초안 받았습니다")]
+check("author=keyring 글은 '나' 대신 키링 말풍선",
+      bool(keyring_written) and keyring_written[0]["cls"].startswith("msg msg--keyring")
+      and "키링" in keyring_written[0]["names"] and "나" not in keyring_written[0]["names"],
+      str([(i["cls"], i["names"]) for i in keyring_written]))
 check("상태줄에 '다음 답변을 기다려요'", "다음 답변을 기다려요" in snap["roomStatus"], snap["roomStatus"])
 check("상태줄 대기 표시", snap["roomWait"] is True)
 
@@ -724,6 +763,21 @@ check("지시 카드에 대상 칩(큐)",
 sent = snap["lastSend"]
 check("1회 지시 대상 cue", sent and sent["source"] == "cue", str(sent))
 check("대기 표시에 큐 포함", "큐 대기 1" in snap["orderStatus"], snap["orderStatus"])
+
+# 탭 1에서 키링에게 지시
+ctx.eval("registry['order-target'].value = 'keyring';")
+ctx.eval("registry['order-message'].value = '키링에게 첫 업무 지시';")
+ctx.eval("registry['order-form'].handlers.submit({ preventDefault: function(){} });")
+snap = parse(ctx.eval(INSPECT))
+orders = snap["orders"]
+check("키링 지시 카드 생성",
+      len(orders) == 3 and "키링에게 첫 업무 지시" in orders[2]["text"], str(orders)[-200:])
+check("지시 카드에 대상 칩(키링)",
+      any("chip--keyring" in c["cls"] and c["text"] == "키링" for c in orders[2]["chips"]),
+      str(orders[2]["chips"]))
+sent = snap["lastSend"]
+check("1회 지시 대상 keyring", sent and sent["source"] == "keyring", str(sent))
+check("대기 표시에 키링 포함", "키링 대기 1" in snap["orderStatus"], snap["orderStatus"])
 
 # ---------------------------------------------------------------------------
 # 4) 결론 카드 · 안건 상태판 · 인용 답장

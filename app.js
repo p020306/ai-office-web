@@ -155,6 +155,7 @@
     if (source === 'instinct') return '인스팅트';
     if (source === 'bui') return '부이';
     if (source === 'cue') return '큐';
+    if (source === 'keyring') return '키링';
     if (source === 'grok') return '그록봇';
     if (source === 'agent-room') return '메타 뮤즈';
     return '메타 뮤즈';
@@ -166,6 +167,7 @@
     if (source === 'instinct') return 'instinct';
     if (source === 'bui') return 'bui';
     if (source === 'cue') return 'cue';
+    if (source === 'keyring') return 'keyring';
     if (source === 'grok') return 'grok';
     return 'muse';
   }
@@ -177,6 +179,7 @@
     if (role === 'instinct') return '인';
     if (role === 'bui') return '부';
     if (role === 'cue') return '큐';
+    if (role === 'keyring') return '키';
     if (role === 'grok') return '그';
     return '뮤';
   }
@@ -187,13 +190,14 @@
     if (source === 'instinct') return '인스팅트 AI';
     if (source === 'bui') return '부이 AI';
     if (source === 'cue') return '큐 AI';
+    if (source === 'keyring') return '키링 AI';
     if (source === 'grok') return '그록봇';
     return '메타 뮤즈 AI';
   }
 
   // 항목을 쓴 주체(author). 서버는 다른 직원이 릴레이에 넣은 글에만 author 를 적고
   // 웹에서 보낸 글은 비워 둔다. 아는 직원일 때만 '나' 대신 그 이름으로 말한다.
-  var KNOWN_AUTHORS = { pickle: 1, gemini: 1, instinct: 1, bui: 1, cue: 1, grok: 1, muse: 1 };
+  var KNOWN_AUTHORS = { pickle: 1, gemini: 1, instinct: 1, bui: 1, cue: 1, keyring: 1, grok: 1, muse: 1 };
 
   function authorSourceOf(item) {
     var author = String((item && item.author) || '').trim().toLowerCase();
@@ -523,10 +527,12 @@
       setText(els.orderStatus,
         '피클 대기 ' + data.pickle_pending_count + ' · 뮤즈 대기 ' + data.agent_pending_count
         + ' · 부이 대기 ' + (data.bui_pending_count || 0)
-        + ' · 큐 대기 ' + (data.cue_pending_count || 0));
+        + ' · 큐 대기 ' + (data.cue_pending_count || 0)
+        + ' · 키링 대기 ' + (data.keyring_pending_count || 0));
       var total = (data.pickle_pending_count || 0) + (data.agent_pending_count || 0)
         + (data.instinct_pending_count || 0) + (data.bui_pending_count || 0)
-        + (data.cue_pending_count || 0) + (data.grok_pending_count || 0);
+        + (data.cue_pending_count || 0) + (data.keyring_pending_count || 0)
+        + (data.grok_pending_count || 0);
       els.orderStatus.classList.toggle('is-waiting', total > 0);
     }).catch(function (err) {
       if (state.session) setText(els.orderStatus, err.message);

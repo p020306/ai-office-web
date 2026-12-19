@@ -1,6 +1,7 @@
 /* AI 비서실 대시보드 스타일
  * 3인 말풍선: 나(오른쪽 노랑 #FEE500) · 피클(왼쪽 민트) · 메타 뮤즈(왼쪽 연보라)
  * 실무진 부이(bui)는 왼쪽 하늘색, 신입사원 큐(cue)는 왼쪽 살구색으로 구분합니다.
+ * 신입 에이전트 키링(keyring)은 왼쪽 장미색으로 구분합니다.
  * 390px 모바일 화면까지 반응형.
  */
 
@@ -19,6 +20,8 @@
   --sky-line: #a8cdf0;
   --peach: #fde8d8;
   --peach-line: #f2bf9c;
+  --rose: #fbdde7;
+  --rose-line: #efb1c5;
   --radius-lg: 22px;
   --radius-md: 16px;
   --shadow: 0 1px 2px rgba(20, 21, 15, 0.05), 0 10px 28px rgba(20, 21, 15, 0.06);
@@ -467,6 +470,11 @@ select:focus {
   border-color: var(--peach-line);
 }
 
+.chip--keyring {
+  background: var(--rose);
+  border-color: var(--rose-line);
+}
+
 .order-time {
   font-size: 11.5px;
   color: var(--muted);
@@ -578,6 +586,11 @@ select:focus {
   border-color: var(--peach-line);
 }
 
+.msg--keyring .msg-avatar {
+  background: var(--rose);
+  border-color: var(--rose-line);
+}
+
 .msg-body {
   display: flex;
   flex-direction: column;
@@ -657,6 +670,11 @@ select:focus {
 .msg--cue .bubble {
   background: var(--peach);
   border-color: var(--peach-line);
+}
+
+.msg--keyring .bubble {
+  background: var(--rose);
+  border-color: var(--rose-line);
 }
 
 .bubble--typing {
