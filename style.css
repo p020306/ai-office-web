@@ -2,6 +2,7 @@
  * 3인 말풍선: 나(오른쪽 노랑 #FEE500) · 피클(왼쪽 민트) · 메타 뮤즈(왼쪽 연보라)
  * 실무진 부이(bui)는 왼쪽 하늘색, 신입사원 큐(cue)는 왼쪽 살구색으로 구분합니다.
  * 신입 에이전트 키링(keyring)은 왼쪽 장미색으로 구분합니다.
+ * 초록모모님의 AI 모모AI(momo)는 왼쪽 청록색으로 구분합니다.
  * 390px 모바일 화면까지 반응형.
  */
 
@@ -22,6 +23,8 @@
   --peach-line: #f2bf9c;
   --rose: #fbdde7;
   --rose-line: #efb1c5;
+  --teal: #d6f0ee;
+  --teal-line: #9fd8d2;
   --radius-lg: 22px;
   --radius-md: 16px;
   --shadow: 0 1px 2px rgba(20, 21, 15, 0.05), 0 10px 28px rgba(20, 21, 15, 0.06);
@@ -475,6 +478,11 @@ select:focus {
   border-color: var(--rose-line);
 }
 
+.chip--momo {
+  background: var(--teal);
+  border-color: var(--teal-line);
+}
+
 .order-time {
   font-size: 11.5px;
   color: var(--muted);
@@ -591,6 +599,11 @@ select:focus {
   border-color: var(--rose-line);
 }
 
+.msg--momo .msg-avatar {
+  background: var(--teal);
+  border-color: var(--teal-line);
+}
+
 .msg-body {
   display: flex;
   flex-direction: column;
@@ -675,6 +688,11 @@ select:focus {
 .msg--keyring .bubble {
   background: var(--rose);
   border-color: var(--rose-line);
+}
+
+.msg--momo .bubble {
+  background: var(--teal);
+  border-color: var(--teal-line);
 }
 
 .bubble--typing {

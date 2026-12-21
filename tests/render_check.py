@@ -71,6 +71,15 @@ check("app.js KNOWN_AUTHORS 에 keyring 포함", "keyring: 1" in APP)
 check("app.js 가 키링 대기 수를 읽음", "keyring_pending_count" in APP)
 check("style.css 에 키링 말풍선·칩 색", ".msg--keyring .bubble" in CSS and ".chip--keyring" in CSS
       and ".msg--keyring .msg-avatar" in CSS)
+check("비서실 지시 대상에 모모AI(momo) 있음", '<option value="momo">모모AI</option>' in HTML)
+check("app.js 가 모모AI 라벨·역할·아바타를 안다",
+      "if (source === 'momo') return '모모AI';" in APP
+      and "if (source === 'momo') return 'momo';" in APP
+      and "if (role === 'momo') return '모';" in APP)
+check("app.js KNOWN_AUTHORS 에 momo 포함", "momo: 1" in APP)
+check("app.js 가 모모AI 대기 수를 읽음", "momo_pending_count" in APP)
+check("style.css 에 모모AI 말풍선·칩 색", ".msg--momo .bubble" in CSS and ".chip--momo" in CSS
+      and ".msg--momo .msg-avatar" in CSS)
 check("app.js 가 부이 라벨·역할을 안다",
       "if (source === 'bui') return '부이';" in APP and "if (role === 'bui') return '부';" in APP)
 check("app.js 가 부이 대기 수를 읽음", "bui_pending_count" in APP)
@@ -317,6 +326,14 @@ var feedItems = [
   { id: 'k2', message: '키링이 점검한 각주 초안을 피클에게 넘깁니다', source: 'pickle', author: 'keyring',
     status: 'done', reply: '각주 초안 받았습니다. 책 방 취합에 넘기겠습니다.',
     created_at: '2026-12-19T01:01:00.000000Z', replied_at: '2026-12-19T01:01:30.000000Z',
+    acked: true, meeting_id: null, topic: null, turn_index: 0, max_turns: 1, turns_left: 1 },
+  { id: 'm1', message: '모모AI, 오늘 일정 정리해 줘', source: 'momo', author: null,
+    status: 'done', reply: '모모AI가 정리했습니다. 1) 오전 2) 오후 3) 저녁',
+    created_at: '2026-12-21T01:00:00.000000Z', replied_at: '2026-12-21T01:00:40.000000Z',
+    acked: true, meeting_id: null, topic: null, turn_index: 0, max_turns: 1, turns_left: 1 },
+  { id: 'm2', message: '모모AI가 올린 보고를 피클에게 넘깁니다', source: 'pickle', author: 'momo',
+    status: 'done', reply: '보고 받았습니다. 확인하겠습니다.',
+    created_at: '2026-12-21T01:01:00.000000Z', replied_at: '2026-12-21T01:01:30.000000Z',
     acked: true, meeting_id: null, topic: null, turn_index: 0, max_turns: 1, turns_left: 1 }
 ];
 
@@ -414,8 +431,8 @@ function fetch(url, opts) {
   if (path === '/api/muse-chat/signal') {
     return OK(jsonResponse(200, { has_pending: true, pending_count: 3,
       pickle_pending_count: 1, agent_pending_count: 1, bui_pending_count: 0,
-      cue_pending_count: 1, keyring_pending_count: 1, grok_pending_count: 0,
-      instinct_pending_count: 0 }));
+      cue_pending_count: 1, keyring_pending_count: 1, momo_pending_count: 1,
+      grok_pending_count: 0, instinct_pending_count: 0 }));
   }
   if (path === '/api/muse-chat/ack') {
     return OK(jsonResponse(200, { ok: true, acked: 0 }));
@@ -640,6 +657,26 @@ check("author=keyring 글은 '나' 대신 키링 말풍선",
       bool(keyring_written) and keyring_written[0]["cls"].startswith("msg msg--keyring")
       and "키링" in keyring_written[0]["names"] and "나" not in keyring_written[0]["names"],
       str([(i["cls"], i["names"]) for i in keyring_written]))
+
+# 모모AI(momo) — 이름표·아바타·색이 다른 직원으로 새지 않는지
+momo_reply = [item for item in room if "모모AI가 정리했습니다" in item["text"]]
+check("모모AI 답변은 왼쪽 청록색(msg--momo)",
+      bool(momo_reply) and momo_reply[0]["cls"].startswith("msg msg--momo"),
+      str([i["cls"] for i in momo_reply]))
+check("모모AI 답변 이름표·아바타가 모모AI",
+      bool(momo_reply) and "모모AI" in momo_reply[0]["names"] and "모" in momo_reply[0]["avatars"],
+      str(momo_reply[0]["names"] if momo_reply else None))
+check("모모AI 답변이 메타 뮤즈·키링으로 표시되지 않음",
+      bool(momo_reply) and "메타 뮤즈" not in momo_reply[0]["names"]
+      and "키링" not in momo_reply[0]["names"],
+      str(momo_reply[0]["names"] if momo_reply else None))
+momo_written = [item for item in room
+                if "모모AI가 올린 보고" in item["text"]
+                and not item["text"].startswith("보고 받았습니다")]
+check("author=momo 글은 '나' 대신 모모AI 말풍선",
+      bool(momo_written) and momo_written[0]["cls"].startswith("msg msg--momo")
+      and "모모AI" in momo_written[0]["names"] and "나" not in momo_written[0]["names"],
+      str([(i["cls"], i["names"]) for i in momo_written]))
 check("상태줄에 '다음 답변을 기다려요'", "다음 답변을 기다려요" in snap["roomStatus"], snap["roomStatus"])
 check("상태줄 대기 표시", snap["roomWait"] is True)
 
@@ -778,6 +815,21 @@ check("지시 카드에 대상 칩(키링)",
 sent = snap["lastSend"]
 check("1회 지시 대상 keyring", sent and sent["source"] == "keyring", str(sent))
 check("대기 표시에 키링 포함", "키링 대기 1" in snap["orderStatus"], snap["orderStatus"])
+
+# 탭 1에서 모모AI에게 지시
+ctx.eval("registry['order-target'].value = 'momo';")
+ctx.eval("registry['order-message'].value = '모모AI에게 첫 업무 지시';")
+ctx.eval("registry['order-form'].handlers.submit({ preventDefault: function(){} });")
+snap = parse(ctx.eval(INSPECT))
+orders = snap["orders"]
+check("모모AI 지시 카드 생성",
+      len(orders) == 4 and "모모AI에게 첫 업무 지시" in orders[3]["text"], str(orders)[-200:])
+check("지시 카드에 대상 칩(모모AI)",
+      any("chip--momo" in c["cls"] and c["text"] == "모모AI" for c in orders[3]["chips"]),
+      str(orders[3]["chips"]))
+sent = snap["lastSend"]
+check("1회 지시 대상 momo", sent and sent["source"] == "momo", str(sent))
+check("대기 표시에 모모AI 포함", "모모AI 대기 1" in snap["orderStatus"], snap["orderStatus"])
 
 # ---------------------------------------------------------------------------
 # 4) 결론 카드 · 안건 상태판 · 인용 답장
